@@ -1,0 +1,14 @@
+*.iml
+.DS_Store
+.gradle
+/.idea
+/captures
+/local.properties
+/gradle/gradle-daemon-jvm.properties
+build
+reference
+
+# ─── Secrets / Keys ──────────────────────────────────────
+*.jks
+*.keystore
+keystore.properties
