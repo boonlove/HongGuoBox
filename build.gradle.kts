@@ -40,6 +40,20 @@ fun getVersionCode(): Int {
     return commitCount
 }
 
+fun getGitExactTag(): String? {
+    val process = Runtime.getRuntime().exec(
+        arrayOf("git", "describe", "--tags", "--exact-match", "HEAD")
+    )
+    val result = process.inputStream.bufferedReader().use { it.readText().trim() }
+    return if (process.waitFor() == 0 && result.isNotEmpty()) result else null
+}
+
+fun getGitShortHash(): String {
+    val process = Runtime.getRuntime().exec(arrayOf("git", "rev-parse", "--short", "HEAD"))
+    return process.inputStream.bufferedReader().use { it.readText().trim() }
+}
+
 fun getVersionName(): String {
-    return getGitDescribe().removePrefix("v")
+    getGitExactTag()?.let { return it.removePrefix("v") }
+    return "${getGitDescribe().removePrefix("v")}.${getGitShortHash()}"
 }
