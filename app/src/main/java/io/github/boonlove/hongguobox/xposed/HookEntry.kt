@@ -14,8 +14,12 @@ const val TAG = "HongguoBox"
  * 新增一个 App 的支持时，新增一个实现并在 [ModuleMain] 的映射表中登记即可。
  */
 interface HookEntry {
-    /** 安装 hook。[module] 提供 hook / log / deoptimize 等 Xposed 能力。 */
-    fun install(module: XposedModule)
+    /**
+     * 安装 hook。
+     * @param module 提供 hook / log / deoptimize 等 Xposed 能力。
+     * @param classLoader 目标包的应用 ClassLoader，用于按类名加载 App 类。
+     */
+    fun install(module: XposedModule, classLoader: ClassLoader)
 }
 
 /** 同时输出到 logcat 与 Xposed 框架日志，便于诊断。 */

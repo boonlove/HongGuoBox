@@ -30,7 +30,7 @@ object BookNameCopyHook : HookEntry {
 
     private const val HOOK_ID_PERFORM_CLICK = "tv_book_name_perform_click"
 
-    override fun install(module: XposedModule) {
+    override fun install(module: XposedModule, classLoader: ClassLoader) {
         module.logInfo(TAG, "BookNameCopyHook install")
         hookPerformClick(module)
     }
