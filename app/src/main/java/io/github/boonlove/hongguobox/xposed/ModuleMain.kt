@@ -1,160 +1,96 @@
 package io.github.boonlove.hongguobox.xposed
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.util.Log
-import android.view.View
-import android.widget.TextView
-import android.widget.Toast
+import io.github.boonlove.hongguobox.xposed.hongguo.BookNameCopyHook
 import io.github.libxposed.api.XposedModule
-import io.github.libxposed.api.XposedModuleInterface
+import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
+import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
+import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
+import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
+import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 
 /**
- * 红果短剧工具箱：点击书名复制。
+ * 模块入口：按目标包名把 hook 分发给对应的 [HookEntry]。
  *
- * <p>目标控件：{@code com.phoenix.read.oversea.gp:id/tv_book_name}
- * （{@code android.widget.TextView}，资源 id {@code 0x7f0b31b4}）。
- * 点击该书名后，把它的 text 复制到剪贴板并 Toast 提示，同时照常执行 App 原有的点击逻辑。
- *
- * <p>实现方式：只 hook {@code View.performClick}。命中目标 TextView 时先复制，
- * 再 {@code chain.proceed()} 放行，原有 OnClickListener 完全不受影响，
- * 相当于在原有逻辑之前「顺带」复制一次，不改变 App 任何原生行为。
- *
- * <p>目标控件按资源条目名 {@code tv_book_name} 识别，跨 App 版本更稳，不写死数值 id。
+ * <p>自身只负责生命周期与分发，不包含任何具体 App 的 hook 逻辑。
+ * 新增某个 App 的支持时，实现一个 [HookEntry]（单独写在 .kt 中）并在 [hookDispatch] 中登记包名即可。
  */
 class ModuleMain : XposedModule() {
 
-    companion object {
-        const val TAG = "HongguoBox"
+    /**
+     * 包名 → 该包需要安装的 hook。包名分发只在这里集中维护。
+     * 新增 App / 包名时在此登记；同一个 entry 可对应多个包名。
+     */
+    private val hookDispatch: Map<String, List<HookEntry>> = mapOf(
+        "com.phoenix.read" to listOf(BookNameCopyHook),            // 红果免费短剧
+        "com.phoenix.read.oversea.gp" to listOf(BookNameCopyHook)  // 红果短剧（国际版）
+    )
 
-        /** 目标控件的资源条目名。 */
-        private const val TARGET_ID_NAME = "tv_book_name"
-
-        private const val HOOK_ID_PERFORM_CLICK = "tv_book_name_perform_click"
-    }
-
-    @Volatile
-    private var hooksInstalled = false
+    /** 已安装的 hook，避免包生命周期多次回调时重复安装。 */
+    private val installedEntries = mutableSetOf<HookEntry>()
 
     // ------------------------------------------------------------------
     // 生命周期
     // ------------------------------------------------------------------
 
-    override fun onModuleLoaded(param: XposedModuleInterface.ModuleLoadedParam) {
-        info(
+    override fun onModuleLoaded(param: ModuleLoadedParam) {
+        logInfo(
+            TAG,
             "onModuleLoaded: ${param.processName}, systemServer=${param.isSystemServer}, " +
                     "framework=$frameworkName($frameworkVersionCode) api=$apiVersion"
         )
         if (param.isSystemServer) return
-        installCopyHooks()
+        // 此时还没有包生命周期，先按进程名（主进程名即包名）尝试分发，
+        // 精确的包分发仍由 onPackageLoaded / onPackageReady 兜底。
+        dispatch(param.processName.substringBefore(':'))
     }
 
-    override fun onHotReloading(param: XposedModuleInterface.HotReloadingParam): Boolean {
-        info("onHotReloading")
+    override fun onHotReloading(param: HotReloadingParam): Boolean {
+        logInfo(TAG, "onHotReloading")
         return true
     }
 
-    override fun onHotReloaded(param: XposedModuleInterface.HotReloadedParam) {
-        info("onHotReloaded: ${param.processName}, ${param.oldHookHandles.size} old hooks")
+    override fun onHotReloaded(param: HotReloadedParam) {
+        logInfo(
+            TAG,
+            "onHotReloaded: ${param.processName}, ${param.oldHookHandles.size} old hooks"
+        )
         param.oldHookHandles.forEach { it.unhook() }
-        hooksInstalled = false
-        if (!param.isSystemServer) installCopyHooks()
+        synchronized(this) { installedEntries.clear() }
+        if (param.isSystemServer) return
+        // 热重载不会重放包生命周期，按进程名重新分发。
+        dispatch(param.processName.substringBefore(':'))
     }
 
-    override fun onPackageLoaded(param: XposedModuleInterface.PackageLoadedParam) {
+    override fun onPackageLoaded(param: PackageLoadedParam) {
         if (!param.isFirstPackage) return
-        info("onPackageLoaded: ${param.packageName}")
-        installCopyHooks()
+        logInfo(TAG, "onPackageLoaded: ${param.packageName}")
+        dispatch(param.packageName)
     }
 
-    override fun onPackageReady(param: XposedModuleInterface.PackageReadyParam) {
+    override fun onPackageReady(param: PackageReadyParam) {
         if (!param.isFirstPackage) return
-        info("onPackageReady: ${param.packageName}")
-        installCopyHooks()
+        logInfo(TAG, "onPackageReady: ${param.packageName}")
+        dispatch(param.packageName)
     }
 
     // ------------------------------------------------------------------
-    // Hook 安装
+    // 按包名分发
     // ------------------------------------------------------------------
 
-    private fun installCopyHooks() {
-        if (hooksInstalled) return
+    /** 安装匹配 [packageName] 的所有 hook（同一进程内每个 entry 只装一次）。 */
+    private fun dispatch(packageName: String) {
+        val targets = hookDispatch[packageName] ?: return
         synchronized(this) {
-            if (hooksInstalled) return
-            hookPerformClick()
-            hooksInstalled = true
-        }
-    }
-
-    /**
-     * 拦截 {@code View.performClick}：目标 TextView 被点击时先复制文本，
-     * 然后照常 {@code chain.proceed()}，原有点击逻辑照常执行，不受影响。
-     */
-    private fun hookPerformClick() {
-        try {
-            val m = View::class.java.getDeclaredMethod("performClick")
-            try {
-                deoptimize(m)
-            } catch (_: Throwable) {
-            }
-            hook(m)
-                .setId(HOOK_ID_PERFORM_CLICK)
-                .intercept { chain ->
-                    val view = chain.thisObject
-                    if (view is TextView && isBookNameView(view)) {
-                        copyBookName(view)
-                    }
-                    chain.proceed()
+            targets.forEach { entry ->
+                if (!installedEntries.add(entry)) return@forEach
+                try {
+                    logInfo(TAG, "dispatch ${entry::class.simpleName} for $packageName")
+                    entry.install(this)
+                } catch (t: Throwable) {
+                    installedEntries.remove(entry)
+                    logInfo(TAG, "install FAIL ${entry::class.simpleName} -> $t")
                 }
-            info("hook OK: View.performClick")
-        } catch (t: Throwable) {
-            info("hook FAIL: View.performClick -> $t")
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // 业务逻辑
-    // ------------------------------------------------------------------
-
-    /** 按资源条目名判断是否为书名 TextView（不写死数值 id，跨版本可用）。 */
-    private fun isBookNameView(view: TextView): Boolean {
-        val id = view.id
-        if (id == View.NO_ID) return false
-        return try {
-            val res = view.resources
-            res.getResourceTypeName(id) == "id" && res.getResourceEntryName(id) == TARGET_ID_NAME
-        } catch (_: Throwable) {
-            false
-        }
-    }
-
-    /** 把书名复制到剪贴板并 Toast 提示。 */
-    private fun copyBookName(view: TextView) {
-        val text = view.text?.toString()?.trim().orEmpty()
-        if (text.isEmpty()) return
-        try {
-            val context = view.context
-            val clipboard =
-                context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("book_name", text))
-            Toast.makeText(context, "已复制书名：$text", Toast.LENGTH_SHORT).show()
-            info("copied: $text")
-        } catch (t: Throwable) {
-            info("copy FAIL: $t")
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // 工具
-    // ------------------------------------------------------------------
-
-    /** 同时输出到 logcat 与 Xposed 框架日志，便于诊断。 */
-    private fun info(msg: String) {
-        Log.i(TAG, msg)
-        try {
-            log(Log.INFO, TAG, msg)
-        } catch (_: Throwable) {
+            }
         }
     }
 }
