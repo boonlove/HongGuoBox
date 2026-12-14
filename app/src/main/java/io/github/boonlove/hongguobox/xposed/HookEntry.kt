@@ -1,6 +1,7 @@
 package io.github.boonlove.hongguobox.xposed
 
 import android.util.Log
+import io.github.boonlove.hongguobox.BuildConfig
 import io.github.libxposed.api.XposedModule
 
 /** 模块日志 tag。 */
@@ -22,8 +23,9 @@ interface HookEntry {
     fun install(module: XposedModule, classLoader: ClassLoader)
 }
 
-/** 同时输出到 logcat 与 Xposed 框架日志，便于诊断。 */
+/** 同时输出到 logcat 与 Xposed 框架日志，便于诊断；release 构建下不打印。 */
 fun XposedModule.logInfo(tag: String, msg: String) {
+    if (!BuildConfig.IS_DEBUG) return
     Log.i(tag, msg)
     try {
         log(Log.INFO, tag, msg)
