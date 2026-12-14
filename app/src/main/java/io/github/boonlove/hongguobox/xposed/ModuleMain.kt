@@ -1,6 +1,7 @@
 package io.github.boonlove.hongguobox.xposed
 
 import io.github.boonlove.hongguobox.xposed.hongguo.BookNameCopyHook
+import io.github.boonlove.hongguobox.xposed.hongguo.MineDefaultTabHook
 import io.github.boonlove.hongguobox.xposed.hongguo.MineGameEntryHideHook
 import io.github.boonlove.hongguobox.xposed.hongguo.OrientationFixHook
 import io.github.boonlove.hongguobox.xposed.hongguo.SeriesTitleCopyHook
@@ -27,7 +28,7 @@ class ModuleMain : XposedModule() {
      */
     private val hookDispatch: Map<String, List<HookEntry>> = mapOf(
         "com.phoenix.read" to listOf(BookNameCopyHook, OrientationFixHook),            // 红果免费短剧
-        "com.phoenix.read.oversea.gp" to listOf(BookNameCopyHook, SeriesTitleCopyHook, OrientationFixHook, MineGameEntryHideHook)  // 红果短剧（国际版）
+        "com.phoenix.read.oversea.gp" to listOf(BookNameCopyHook, SeriesTitleCopyHook, OrientationFixHook, MineGameEntryHideHook, MineDefaultTabHook)  // 红果短剧（国际版）
     )
 
     /** 已安装的 hook，避免包生命周期多次回调时重复安装。 */
