@@ -1,6 +1,7 @@
 package io.github.boonlove.hongguobox.xposed
 
 import io.github.boonlove.hongguobox.xposed.hongguo.BookNameCopyHook
+import io.github.boonlove.hongguobox.xposed.hongguo.OrientationFixHook
 import io.github.boonlove.hongguobox.xposed.hongguo.SeriesTitleCopyHook
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
@@ -19,14 +20,13 @@ import java.lang.reflect.Executable
  * <p>在 [onPackageReady] 中拿到目标包的 ClassLoader 后再分发，便于各 hook 按类名加载 App 类。
  */
 class ModuleMain : XposedModule() {
-
     /**
      * 包名 → 该包需要安装的 hook。包名分发只在这里集中维护。
      * 新增 App / 包名时在此登记；同一个 entry 可对应多个包名。
      */
     private val hookDispatch: Map<String, List<HookEntry>> = mapOf(
-        "com.phoenix.read" to listOf(BookNameCopyHook),            // 红果免费短剧
-        "com.phoenix.read.oversea.gp" to listOf(BookNameCopyHook, SeriesTitleCopyHook)  // 红果短剧（国际版）
+        "com.phoenix.read" to listOf(BookNameCopyHook, OrientationFixHook),            // 红果免费短剧
+        "com.phoenix.read.oversea.gp" to listOf(BookNameCopyHook, SeriesTitleCopyHook, OrientationFixHook)  // 红果短剧（国际版）
     )
 
     /** 已安装的 hook，避免包生命周期多次回调时重复安装。 */
