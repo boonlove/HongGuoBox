@@ -67,7 +67,6 @@ object MineGameEntryHideHook : HookEntry {
             } catch (_: Throwable) {
             }
             module.hook(m)
-                .setId("mine_game_utils_my_tab")
                 .intercept { chain ->
                     chain.proceed()
                     true
@@ -132,8 +131,7 @@ object MineGameEntryHideHook : HookEntry {
     private fun hookNativeFunctionList(
         module: XposedModule,
         classLoader: ClassLoader,
-        methodName: String,
-        hookId: String
+        methodName: String
     ) {
         try {
             val cls = Class.forName(NATIVE_MINE_FRAGMENT, false, classLoader)
@@ -150,7 +148,6 @@ object MineGameEntryHideHook : HookEntry {
                 return
             }
             module.hook(m)
-                .setId(hookId)
                 .intercept { chain ->
                     filterGameItems(module, chain.proceed())
                 }

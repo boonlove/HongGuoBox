@@ -78,7 +78,6 @@ object MineDefaultTabHook : HookEntry {
             ).apply { isAccessible = true }
 
             module.hook(pMethod)
-                .setId("mine_default_collect_tab")
                 .intercept { chain ->
                     val result = chain.proceed()
                     val layout = chain.thisObject

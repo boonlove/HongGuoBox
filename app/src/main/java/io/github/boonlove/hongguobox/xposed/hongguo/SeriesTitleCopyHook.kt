@@ -69,10 +69,6 @@ object SeriesTitleCopyHook : HookEntry {
     /** 剧名 getter（继承自 BaseVideoDetailModel#episodesTitle）。 */
     private const val TITLE_GETTER = "getEpisodesTitle"
 
-    private const val HOOK_ID_TOUCH = "series_title_host_touch"
-
-    private const val HOOK_ID_TITLE = "series_title_state_build"
-
     /** 点按判定阈值：按下到抬起的最大时长。 */
     private const val TAP_MAX_MS = 300L
 
@@ -108,7 +104,6 @@ object SeriesTitleCopyHook : HookEntry {
             val cls = Class.forName(HOST_VIEW_CLASS, false, classLoader)
             val m = cls.getDeclaredMethod(HOST_TOUCH_METHOD, MotionEvent::class.java)
             module.hook(m)
-                .setId(HOOK_ID_TOUCH)
                 .intercept { chain ->
                     val view = chain.thisObject as? View
                     val event = chain.getArg(0) as? MotionEvent
@@ -151,7 +146,6 @@ object SeriesTitleCopyHook : HookEntry {
                 return
             }
             module.hook(m)
-                .setId(HOOK_ID_TITLE)
                 .intercept { chain ->
                     val model = chain.getArg(0)
                     val result = chain.proceed()

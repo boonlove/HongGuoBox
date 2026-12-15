@@ -31,8 +31,6 @@ object BookNameCopyHook : HookEntry {
     /** 目标控件的资源条目名。 */
     private const val TARGET_ID_NAME = "tv_book_name"
 
-    private const val HOOK_ID_PERFORM_CLICK = "tv_book_name_perform_click"
-
     override fun install(module: XposedModule, classLoader: ClassLoader) {
         module.logMessage(TAG, SUB_TAG, "BookNameCopyHook install", LogLevel.INFO)
         hookPerformClick(module)
@@ -49,8 +47,8 @@ object BookNameCopyHook : HookEntry {
                 module.deoptimize(m)
             } catch (_: Throwable) {
             }
+            // setId 为 API 102+ 新增，minApiVersion=101 下不调用（与 OrientationFixHook 写法一致）
             module.hook(m)
-                .setId(HOOK_ID_PERFORM_CLICK)
                 .intercept { chain ->
                     val view = chain.thisObject
                     if (view is TextView && isBookNameView(view)) {

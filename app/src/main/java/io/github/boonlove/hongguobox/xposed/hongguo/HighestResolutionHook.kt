@@ -80,7 +80,6 @@ object HighestResolutionHook : HookEntry {
             ).apply { isAccessible = true }
 
             module.hook(target)
-                .setId("force_highest_resolution")
                 .intercept { chain ->
                     val original = chain.proceed()
                     try {
