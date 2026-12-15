@@ -14,6 +14,9 @@ import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.lang.reflect.Executable
 
+/** ModuleMain 日志子 tag。 */
+private const val SUB_TAG = "ModuleMain"
+
 /**
  * 模块入口：按目标包名把 hook 分发给对应的 [HookEntry]。
  *
@@ -52,21 +55,23 @@ class ModuleMain : XposedModule() {
     // ------------------------------------------------------------------
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {
-        logInfo(
+        logMessage(
             TAG,
+            SUB_TAG,
             "onModuleLoaded: ${param.processName}, systemServer=${param.isSystemServer}, " +
                     "framework=$frameworkName($frameworkVersionCode) api=$apiVersion"
         )
     }
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
-        logInfo(TAG, "onHotReloading")
+        logMessage(TAG, SUB_TAG, "onHotReloading")
         return true
     }
 
     override fun onHotReloaded(param: HotReloadedParam) {
-        logInfo(
+        logMessage(
             TAG,
+            SUB_TAG,
             "onHotReloaded: ${param.processName}, ${param.oldHookHandles.size} old hooks"
         )
         // 热重载不会重放包生命周期，从旧 hook 句柄里反推应用 ClassLoader 后重新分发。
@@ -79,12 +84,12 @@ class ModuleMain : XposedModule() {
 
     override fun onPackageLoaded(param: PackageLoadedParam) {
         if (!param.isFirstPackage) return
-        logInfo(TAG, "onPackageLoaded: ${param.packageName}")
+        logMessage(TAG, SUB_TAG, "onPackageLoaded: ${param.packageName}", LogLevel.DEBUG)
     }
 
     override fun onPackageReady(param: PackageReadyParam) {
         if (!param.isFirstPackage) return
-        logInfo(TAG, "onPackageReady: ${param.packageName}")
+        logMessage(TAG, SUB_TAG, "onPackageReady: ${param.packageName}")
         dispatch(param.packageName, param.classLoader)
     }
 
@@ -99,11 +104,16 @@ class ModuleMain : XposedModule() {
             targets.forEach { entry ->
                 if (!installedEntries.add(entry)) return@forEach
                 try {
-                    logInfo(TAG, "dispatch ${entry::class.simpleName} for $packageName")
+                    logMessage(TAG, SUB_TAG, "dispatch ${entry::class.simpleName} for $packageName")
                     entry.install(this, classLoader)
                 } catch (t: Throwable) {
                     installedEntries.remove(entry)
-                    logInfo(TAG, "install FAIL ${entry::class.simpleName} -> $t")
+                    logMessage(
+                        TAG,
+                        SUB_TAG,
+                        "install FAIL ${entry::class.simpleName} -> $t",
+                        LogLevel.WARN
+                    )
                 }
             }
         }

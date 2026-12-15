@@ -1,8 +1,9 @@
 package io.github.boonlove.hongguobox.xposed.hongguo
 
 import io.github.boonlove.hongguobox.xposed.HookEntry
+import io.github.boonlove.hongguobox.xposed.LogLevel
 import io.github.boonlove.hongguobox.xposed.TAG
-import io.github.boonlove.hongguobox.xposed.logInfo
+import io.github.boonlove.hongguobox.xposed.logMessage
 import io.github.libxposed.api.XposedModule
 
 /**
@@ -26,6 +27,8 @@ import io.github.libxposed.api.XposedModule
  * ∩ 允许列表”中取最高档（1080P &gt; 720P &gt; 540P &gt; 480P &gt; 360P），忽略网络/峰值降级策略。
  */
 object HighestResolutionHook : HookEntry {
+    private const val SUB_TAG = "HighestResolutionHook"
+
     /** 清晰度工具伴生类（ResolutionManager 的实现工具）。 */
     private const val RESOLUTION_UTIL_CLASS = "xr4.q\$a"
 
@@ -61,7 +64,10 @@ object HighestResolutionHook : HookEntry {
                     it.parameterTypes[0].name == "com.ss.ttvideoengine.model.VideoModel"
             }
             if (target == null) {
-                module.logInfo(TAG, "hook FAIL: $RESOLUTION_UTIL_CLASS.$TARGET_METHOD not found")
+                module.logMessage(
+                    TAG, SUB_TAG,
+                    "hook FAIL: $RESOLUTION_UTIL_CLASS.$TARGET_METHOD not found", LogLevel.WARN
+                )
                 return
             }
             val memoryMethod = cls.getDeclaredMethod(MEMORY_METHOD, String::class.java)
@@ -100,19 +106,32 @@ object HighestResolutionHook : HookEntry {
                             }
                         }
                         if (best != null) {
-                            module.logInfo(TAG, "force highest resolution: $best (was $original)")
+                            module.logMessage(
+                                TAG, SUB_TAG,
+                                "force highest resolution: $best (was $original)", LogLevel.DEBUG
+                            )
                             best
                         } else {
                             original
                         }
                     } catch (t: Throwable) {
-                        module.logInfo(TAG, "force highest resolution FAIL: $t")
+                        module.logMessage(
+                            TAG, SUB_TAG,
+                            "force highest resolution FAIL: $t", LogLevel.ERROR
+                        )
                         original
                     }
                 }
-            module.logInfo(TAG, "hook OK: $RESOLUTION_UTIL_CLASS.$TARGET_METHOD (force highest resolution)")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "hook OK: $RESOLUTION_UTIL_CLASS.$TARGET_METHOD (force highest resolution)",
+                LogLevel.INFO
+            )
         } catch (t: Throwable) {
-            module.logInfo(TAG, "hook FAIL: $RESOLUTION_UTIL_CLASS.$TARGET_METHOD -> $t")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "hook FAIL: $RESOLUTION_UTIL_CLASS.$TARGET_METHOD -> $t", LogLevel.WARN
+            )
         }
     }
 }

@@ -10,8 +10,9 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.Toast
 import io.github.boonlove.hongguobox.xposed.HookEntry
+import io.github.boonlove.hongguobox.xposed.LogLevel
 import io.github.boonlove.hongguobox.xposed.TAG
-import io.github.boonlove.hongguobox.xposed.logInfo
+import io.github.boonlove.hongguobox.xposed.logMessage
 import io.github.libxposed.api.XposedModule
 import java.util.WeakHashMap
 import kotlin.math.sqrt
@@ -42,6 +43,8 @@ import kotlin.math.sqrt
  * 节点在根坐标系的矩形 {@code t.g() -> ...geometry.Rect}（字段 a/b/c/d = left/top/right/bottom）。
  */
 object SeriesTitleCopyHook : HookEntry {
+    private const val SUB_TAG = "SeriesTitleCopyHook"
+
     // ------------------------------------------------------------------
     // 混淆映射（MT 反编译 v7.4.3.32 / 红果国际版 7.4.3.32）
     // ------------------------------------------------------------------
@@ -91,7 +94,7 @@ object SeriesTitleCopyHook : HookEntry {
     }
 
     override fun install(module: XposedModule, classLoader: ClassLoader) {
-        module.logInfo(TAG, "SeriesTitleCopyHook install")
+        module.logMessage(TAG, SUB_TAG, "SeriesTitleCopyHook install", LogLevel.INFO)
         hookHostTouch(module, classLoader)
         hookTitleProvider(module, classLoader)
     }
@@ -120,9 +123,12 @@ object SeriesTitleCopyHook : HookEntry {
                     }
                     result
                 }
-            module.logInfo(TAG, "hook OK: ${cls.name}.$HOST_TOUCH_METHOD")
+            module.logMessage(TAG, SUB_TAG, "hook OK: ${cls.name}.$HOST_TOUCH_METHOD", LogLevel.INFO)
         } catch (t: Throwable) {
-            module.logInfo(TAG, "hook FAIL: $HOST_VIEW_CLASS.$HOST_TOUCH_METHOD -> $t")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "hook FAIL: $HOST_VIEW_CLASS.$HOST_TOUCH_METHOD -> $t", LogLevel.WARN
+            )
         }
     }
 
@@ -138,7 +144,10 @@ object SeriesTitleCopyHook : HookEntry {
                     it.parameterTypes.size == STATE_BUILD_ARG_COUNT
             }
             if (m == null) {
-                module.logInfo(TAG, "hook FAIL: $STATE_BUILD_METHOD not found in ${cls.name}")
+                module.logMessage(
+                    TAG, SUB_TAG,
+                    "hook FAIL: $STATE_BUILD_METHOD not found in ${cls.name}", LogLevel.WARN
+                )
                 return
             }
             module.hook(m)
@@ -149,9 +158,12 @@ object SeriesTitleCopyHook : HookEntry {
                     captureTitle(module, model)
                     result
                 }
-            module.logInfo(TAG, "hook OK: ${cls.name}.$STATE_BUILD_METHOD")
+            module.logMessage(TAG, SUB_TAG, "hook OK: ${cls.name}.$STATE_BUILD_METHOD", LogLevel.INFO)
         } catch (t: Throwable) {
-            module.logInfo(TAG, "hook FAIL: $STATE_ADAPTER_CLASS.$STATE_BUILD_METHOD -> $t")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "hook FAIL: $STATE_ADAPTER_CLASS.$STATE_BUILD_METHOD -> $t", LogLevel.WARN
+            )
         }
     }
 
@@ -166,7 +178,7 @@ object SeriesTitleCopyHook : HookEntry {
         if (title.isNullOrBlank()) return
         if (title != latestTitle) {
             latestTitle = title
-            module.logInfo(TAG, "title from state: $title")
+            module.logMessage(TAG, SUB_TAG, "title from state: $title", LogLevel.DEBUG)
         }
     }
 
@@ -201,9 +213,11 @@ object SeriesTitleCopyHook : HookEntry {
                 val slop = ViewConfiguration.get(view.context).scaledTouchSlop.toFloat()
                 val tap = duration <= TAP_MAX_MS && dist <= slop
                 if (tap) {
-                    module.logInfo(
-                        TAG,
-                        "UP dur=$duration dist=${dist.toInt()} slop=${slop.toInt()} view=${view.javaClass.name}"
+                    module.logMessage(
+                        TAG, SUB_TAG,
+                        "UP dur=$duration dist=${dist.toInt()} slop=${slop.toInt()} " +
+                            "view=${view.javaClass.name}",
+                        LogLevel.DEBUG
                     )
                 }
                 if (!state.triggered && tap) {
@@ -223,7 +237,7 @@ object SeriesTitleCopyHook : HookEntry {
     private fun tryCopyTitle(module: XposedModule, hostView: View, downX: Float, downY: Float) {
         val composeView = findComposeHost(hostView)
         if (composeView == null) {
-            module.logInfo(TAG, "tap: compose host not found")
+            module.logMessage(TAG, SUB_TAG, "tap: compose host not found", LogLevel.DEBUG)
             return
         }
         val nodes = collectSemantics(module, composeView) ?: return
@@ -231,7 +245,7 @@ object SeriesTitleCopyHook : HookEntry {
         val captured = latestTitle
         val titleNode = locateTitleNode(nodes, captured)
         if (titleNode == null) {
-            module.logInfo(TAG, "tap: title node not found")
+            module.logMessage(TAG, SUB_TAG, "tap: title node not found", LogLevel.DEBUG)
             return
         }
 
@@ -243,15 +257,16 @@ object SeriesTitleCopyHook : HookEntry {
         val pad = 4f * composeView.resources.displayMetrics.density
 
         if (rect == null || rect[2] <= rect[0] || rect[3] <= rect[1]) {
-            module.logInfo(TAG, "tap: title rect unknown, skip copy")
+            module.logMessage(TAG, SUB_TAG, "tap: title rect unknown, skip copy", LogLevel.DEBUG)
             return
         }
         val inside = localX >= rect[0] - pad && localX <= rect[2] + pad &&
             localY >= rect[1] - pad && localY <= rect[3] + pad
-        module.logInfo(
-            TAG,
+        module.logMessage(
+            TAG, SUB_TAG,
             "tap at (${localX.toInt()}, ${localY.toInt()}) titleRect=" +
-                "[${rect[0].toInt()}, ${rect[1].toInt()}, ${rect[2].toInt()}, ${rect[3].toInt()}] hit=$inside"
+                "[${rect[0].toInt()}, ${rect[1].toInt()}, ${rect[2].toInt()}, ${rect[3].toInt()}] hit=$inside",
+            LogLevel.DEBUG
         )
         if (!inside) return
 
@@ -288,10 +303,10 @@ object SeriesTitleCopyHook : HookEntry {
             val nodes = ArrayList<SemNode>()
             collectNodes(root, nodes, 0)
             if (nodes.isEmpty()) return null
-            module.logInfo(TAG, "compose texts: ${nodes.map { it.text }}")
+            module.logMessage(TAG, SUB_TAG, "compose texts: ${nodes.map { it.text }}", LogLevel.DEBUG)
             nodes
         } catch (t: Throwable) {
-            module.logInfo(TAG, "semantics FAIL: $t")
+            module.logMessage(TAG, SUB_TAG, "semantics FAIL: $t", LogLevel.WARN)
             null
         }
     }
@@ -455,9 +470,9 @@ object SeriesTitleCopyHook : HookEntry {
                 context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("series_title", text))
             Toast.makeText(context, "已复制剧名：$text", Toast.LENGTH_SHORT).show()
-            module.logInfo(TAG, "copied title: $text")
+            module.logMessage(TAG, SUB_TAG, "copied title: $text", LogLevel.DEBUG)
         } catch (t: Throwable) {
-            module.logInfo(TAG, "copy FAIL: $t")
+            module.logMessage(TAG, SUB_TAG, "copy FAIL: $t", LogLevel.ERROR)
         }
     }
 }

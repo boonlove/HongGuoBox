@@ -1,8 +1,9 @@
 package io.github.boonlove.hongguobox.xposed.hongguo
 
 import io.github.boonlove.hongguobox.xposed.HookEntry
+import io.github.boonlove.hongguobox.xposed.LogLevel
 import io.github.boonlove.hongguobox.xposed.TAG
-import io.github.boonlove.hongguobox.xposed.logInfo
+import io.github.boonlove.hongguobox.xposed.logMessage
 import io.github.libxposed.api.XposedModule
 
 /**
@@ -25,6 +26,8 @@ import io.github.libxposed.api.XposedModule
  * <p>只调整“默认选中项”，用户手动切换 tab 等其它行为不受影响。
  */
 object MineDefaultTabHook : HookEntry {
+    private const val SUB_TAG = "MineDefaultTabHook"
+
     /** 「我的」页 tab 容器。 */
     private const val LAYOUT_CLASS =
         "com.dragon.read.component.biz.impl.mine.widget.HongguoMineMainLayout"
@@ -55,7 +58,10 @@ object MineDefaultTabHook : HookEntry {
                 it.name == "p" && it.parameterTypes.isEmpty() && it.returnType == Void.TYPE
             }
             if (pMethod == null) {
-                module.logInfo(TAG, "hook FAIL: $LAYOUT_CLASS.p not found")
+                module.logMessage(
+                    TAG, SUB_TAG,
+                    "hook FAIL: $LAYOUT_CLASS.p not found", LogLevel.WARN
+                )
                 return
             }
 
@@ -94,17 +100,27 @@ object MineDefaultTabHook : HookEntry {
                                     }
                                 }
                                 onTabSelected.invoke(layout, index)
-                                module.logInfo(TAG, "mine default tab -> $COLLECT_TAB_FIELD at $index")
+                                module.logMessage(
+                                    TAG, SUB_TAG,
+                                    "mine default tab -> $COLLECT_TAB_FIELD at $index",
+                                    LogLevel.DEBUG
+                                )
                             }
                         } catch (t: Throwable) {
-                            module.logInfo(TAG, "switch mine default tab FAIL: $t")
+                            module.logMessage(
+                                TAG, SUB_TAG,
+                                "switch mine default tab FAIL: $t", LogLevel.ERROR
+                            )
                         }
                     }
                     result
                 }
-            module.logInfo(TAG, "hook OK: $LAYOUT_CLASS.p (default tab -> $COLLECT_TAB_FIELD)")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "hook OK: $LAYOUT_CLASS.p (default tab -> $COLLECT_TAB_FIELD)", LogLevel.INFO
+            )
         } catch (t: Throwable) {
-            module.logInfo(TAG, "hook FAIL: $LAYOUT_CLASS.p -> $t")
+            module.logMessage(TAG, SUB_TAG, "hook FAIL: $LAYOUT_CLASS.p -> $t", LogLevel.WARN)
         }
     }
 }

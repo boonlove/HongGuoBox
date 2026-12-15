@@ -5,8 +5,9 @@ import android.content.pm.ActivityInfo
 import android.os.Bundle
 import io.github.boonlove.hongguobox.BuildConfig
 import io.github.boonlove.hongguobox.xposed.HookEntry
+import io.github.boonlove.hongguobox.xposed.LogLevel
 import io.github.boonlove.hongguobox.xposed.TAG
-import io.github.boonlove.hongguobox.xposed.logInfo
+import io.github.boonlove.hongguobox.xposed.logMessage
 import io.github.libxposed.api.XposedModule
 
 /**
@@ -56,6 +57,8 @@ import io.github.libxposed.api.XposedModule
  * <p>零副作用：不注册传感器、不修改任何系统设置、不影响其他 App。
  */
 object OrientationFixHook : HookEntry {
+
+    private const val SUB_TAG = "OrientationFixHook"
 
     private const val LAND_ACTIVITY =
         "com.dragon.read.component.shortvideo.impl.fullscreen.ShortSeriesLandActivity"
@@ -129,27 +132,37 @@ object OrientationFixHook : HookEntry {
                 }
 
                 if (rewrite) {
-                    module.logInfo(
+                    module.logMessage(
                         TAG,
+                        SUB_TAG,
                         "setRequestedOrientation($v) @$who" +
                             (if (isLand) " [land]" else "") +
-                            " -> SENSOR_LANDSCAPE(6)" + withStack()
+                            " -> SENSOR_LANDSCAPE(6)" + withStack(),
+                        LogLevel.DEBUG
                     )
                     return@intercept chain.proceed(
                         arrayOf<Any>(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
                     )
                 }
-                module.logInfo(
+                module.logMessage(
                     TAG,
+                    SUB_TAG,
                     "setRequestedOrientation($v) @$who" +
-                        (if (isLand) " [land passthrough]" else "") + withStack()
+                        (if (isLand) " [land passthrough]" else "") + withStack(),
+                    LogLevel.DEBUG
                 )
                 chain.proceed()
             }
             frameworkHooked = true
-            module.logInfo(TAG, "framework hook OK: Activity.setRequestedOrientation")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "framework hook OK: Activity.setRequestedOrientation", LogLevel.INFO
+            )
         } catch (t: Throwable) {
-            module.logInfo(TAG, "framework hook FAIL: $t")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "framework hook FAIL: $t", LogLevel.WARN
+            )
         }
     }
 
@@ -175,22 +188,24 @@ object OrientationFixHook : HookEntry {
                     try {
                         val before = a.requestedOrientation
                         a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                        module.logInfo(
+                        module.logMessage(
                             TAG,
+                            SUB_TAG,
                             "land onCreate: $before -> SENSOR_LANDSCAPE(6) @ " +
-                                a.javaClass.simpleName
+                                a.javaClass.simpleName,
+                            LogLevel.DEBUG
                         )
                     } catch (t: Throwable) {
-                        module.logInfo(TAG, "land onCreate set(6) FAIL: $t")
+                        module.logMessage(TAG, SUB_TAG, "land onCreate set(6) FAIL: $t", LogLevel.ERROR)
                     }
                 }
                 r
             }
-            module.logInfo(TAG, "land hook OK: onCreate")
+            module.logMessage(TAG, SUB_TAG, "land hook OK: onCreate", LogLevel.INFO)
 
             landHooked = true
         } catch (t: Throwable) {
-            module.logInfo(TAG, "land hook FAIL: $t")
+            module.logMessage(TAG, SUB_TAG, "land hook FAIL: $t", LogLevel.WARN)
         }
     }
 

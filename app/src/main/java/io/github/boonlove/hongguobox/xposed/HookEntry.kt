@@ -23,12 +23,54 @@ interface HookEntry {
     fun install(module: XposedModule, classLoader: ClassLoader)
 }
 
-/** 同时输出到 logcat 与 Xposed 框架日志，便于诊断；release 构建下不打印。 */
-fun XposedModule.logInfo(tag: String, msg: String) {
-    if (!BuildConfig.IS_DEBUG) return
-    Log.i(tag, msg)
+/** 日志级别。 */
+enum class LogLevel {
+    /** Hook 详细执行过程、调试信息。 */
+    DEBUG,
+
+    /** Hook 安装成功、模块初始化。 */
+    INFO,
+
+    /** Hook 失败但不影响其他功能。 */
+    WARN,
+
+    /** 异常、严重错误。 */
+    ERROR
+}
+
+/**
+ * 同时输出到 logcat 与 Xposed 框架日志，便于诊断。
+ *
+ * <p>日志 tag 为 {@code "$tag/$subTag"}（如 {@code HongguoBox/OrientationFixHook}）；
+ * release 构建只输出 [LogLevel.INFO]、[LogLevel.WARN]、[LogLevel.ERROR]。
+ *
+ * @param tag 模块级 tag，一般传 [TAG]。
+ * @param subTag 子 tag，由调用方传入 hook 名称。
+ * @param msg 日志内容。
+ * @param level 日志级别，默认 [LogLevel.INFO]。
+ */
+fun XposedModule.logMessage(
+    tag: String,
+    subTag: String,
+    msg: String,
+    level: LogLevel = LogLevel.INFO
+) {
+    if (!BuildConfig.IS_DEBUG && level == LogLevel.DEBUG) return
+    val finalTag = if (subTag.isEmpty()) tag else "$tag/$subTag"
+    val priority = when (level) {
+        LogLevel.DEBUG -> Log.DEBUG
+        LogLevel.INFO -> Log.INFO
+        LogLevel.WARN -> Log.WARN
+        LogLevel.ERROR -> Log.ERROR
+    }
+    when (level) {
+        LogLevel.DEBUG -> Log.d(finalTag, msg)
+        LogLevel.INFO -> Log.i(finalTag, msg)
+        LogLevel.WARN -> Log.w(finalTag, msg)
+        LogLevel.ERROR -> Log.e(finalTag, msg)
+    }
     try {
-        log(Log.INFO, tag, msg)
+        log(priority, finalTag, msg)
     } catch (_: Throwable) {
     }
 }

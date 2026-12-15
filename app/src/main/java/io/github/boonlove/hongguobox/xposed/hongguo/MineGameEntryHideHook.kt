@@ -1,8 +1,9 @@
 package io.github.boonlove.hongguobox.xposed.hongguo
 
 import io.github.boonlove.hongguobox.xposed.HookEntry
+import io.github.boonlove.hongguobox.xposed.LogLevel
 import io.github.boonlove.hongguobox.xposed.TAG
-import io.github.boonlove.hongguobox.xposed.logInfo
+import io.github.boonlove.hongguobox.xposed.logMessage
 import io.github.libxposed.api.XposedModule
 
 /**
@@ -27,6 +28,8 @@ import io.github.libxposed.api.XposedModule
  * <p>除上述两处外不改动 App 任何逻辑：其余功能项、排序、点击行为均保持原样。
  */
 object MineGameEntryHideHook : HookEntry {
+    private const val SUB_TAG = "MineGameEntryHideHook"
+
     /** 游戏工具单例（实现 fo3.p）。 */
     private const val GAME_UTILS_CLASS = "tf4.n"
 
@@ -69,10 +72,16 @@ object MineGameEntryHideHook : HookEntry {
                     chain.proceed()
                     true
                 }
-            module.logInfo(TAG, "hook OK: ${cls.name}.$GAME_UTILS_MY_TAB_METHOD -> true")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "hook OK: ${cls.name}.$GAME_UTILS_MY_TAB_METHOD -> true", LogLevel.INFO
+            )
             deoptimizeCallers(module, classLoader)
         } catch (t: Throwable) {
-            module.logInfo(TAG, "hook FAIL: $GAME_UTILS_CLASS.$GAME_UTILS_MY_TAB_METHOD -> $t")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "hook FAIL: $GAME_UTILS_CLASS.$GAME_UTILS_MY_TAB_METHOD -> $t", LogLevel.WARN
+            )
         }
     }
 
@@ -101,7 +110,10 @@ object MineGameEntryHideHook : HookEntry {
         val cls = try {
             Class.forName(className, false, classLoader)
         } catch (t: Throwable) {
-            module.logInfo(TAG, "deoptimize skip, class not found: $className")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "deoptimize skip, class not found: $className", LogLevel.DEBUG
+            )
             return
         }
         cls.declaredMethods.forEach { m ->
@@ -131,7 +143,10 @@ object MineGameEntryHideHook : HookEntry {
                     it.parameterTypes[0] == java.lang.Boolean.TYPE
             }
             if (m == null) {
-                module.logInfo(TAG, "hook FAIL: $NATIVE_MINE_FRAGMENT.$methodName not found")
+                module.logMessage(
+                    TAG, SUB_TAG,
+                    "hook FAIL: $NATIVE_MINE_FRAGMENT.$methodName not found", LogLevel.WARN
+                )
                 return
             }
             module.hook(m)
@@ -139,9 +154,15 @@ object MineGameEntryHideHook : HookEntry {
                 .intercept { chain ->
                     filterGameItems(module, chain.proceed())
                 }
-            module.logInfo(TAG, "hook OK: ${cls.name}.$methodName (filter game item)")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "hook OK: ${cls.name}.$methodName (filter game item)", LogLevel.INFO
+            )
         } catch (t: Throwable) {
-            module.logInfo(TAG, "hook FAIL: $NATIVE_MINE_FRAGMENT.$methodName -> $t")
+            module.logMessage(
+                TAG, SUB_TAG,
+                "hook FAIL: $NATIVE_MINE_FRAGMENT.$methodName -> $t", LogLevel.WARN
+            )
         }
     }
 
@@ -153,11 +174,14 @@ object MineGameEntryHideHook : HookEntry {
                 item != null && item.javaClass.name == NATIVE_GAME_ITEM_CLASS
             }
             if (removed) {
-                module.logInfo(TAG, "removed native game entry from mine function list")
+                module.logMessage(
+                    TAG, SUB_TAG,
+                    "removed native game entry from mine function list", LogLevel.DEBUG
+                )
             }
             result
         } catch (t: Throwable) {
-            module.logInfo(TAG, "filter mine function list FAIL: $t")
+            module.logMessage(TAG, SUB_TAG, "filter mine function list FAIL: $t", LogLevel.ERROR)
             result
         }
     }

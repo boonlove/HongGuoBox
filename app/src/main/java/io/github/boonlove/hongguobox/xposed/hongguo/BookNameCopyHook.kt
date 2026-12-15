@@ -7,8 +7,9 @@ import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import io.github.boonlove.hongguobox.xposed.HookEntry
+import io.github.boonlove.hongguobox.xposed.LogLevel
 import io.github.boonlove.hongguobox.xposed.TAG
-import io.github.boonlove.hongguobox.xposed.logInfo
+import io.github.boonlove.hongguobox.xposed.logMessage
 import io.github.libxposed.api.XposedModule
 
 /**
@@ -25,13 +26,15 @@ import io.github.libxposed.api.XposedModule
  * <p>目标控件按资源条目名 {@code tv_book_name} 识别，跨 App 版本更稳，不写死数值 id。
  */
 object BookNameCopyHook : HookEntry {
+    private const val SUB_TAG = "BookNameCopyHook"
+
     /** 目标控件的资源条目名。 */
     private const val TARGET_ID_NAME = "tv_book_name"
 
     private const val HOOK_ID_PERFORM_CLICK = "tv_book_name_perform_click"
 
     override fun install(module: XposedModule, classLoader: ClassLoader) {
-        module.logInfo(TAG, "BookNameCopyHook install")
+        module.logMessage(TAG, SUB_TAG, "BookNameCopyHook install", LogLevel.INFO)
         hookPerformClick(module)
     }
 
@@ -55,9 +58,9 @@ object BookNameCopyHook : HookEntry {
                     }
                     chain.proceed()
                 }
-            module.logInfo(TAG, "hook OK: View.performClick")
+            module.logMessage(TAG, SUB_TAG, "hook OK: View.performClick", LogLevel.INFO)
         } catch (t: Throwable) {
-            module.logInfo(TAG, "hook FAIL: View.performClick -> $t")
+            module.logMessage(TAG, SUB_TAG, "hook FAIL: View.performClick -> $t", LogLevel.WARN)
         }
     }
 
@@ -83,9 +86,9 @@ object BookNameCopyHook : HookEntry {
                 context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("book_name", text))
             Toast.makeText(context, "已复制书名：$text", Toast.LENGTH_SHORT).show()
-            module.logInfo(TAG, "copied: $text")
+            module.logMessage(TAG, SUB_TAG, "copied: $text", LogLevel.DEBUG)
         } catch (t: Throwable) {
-            module.logInfo(TAG, "copy FAIL: $t")
+            module.logMessage(TAG, SUB_TAG, "copy FAIL: $t", LogLevel.ERROR)
         }
     }
 }
